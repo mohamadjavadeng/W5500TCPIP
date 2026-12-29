@@ -1,8 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"D:/Embedded/STM32VSCODE/W5500TCPIP/build/Debug/cmake_install.cmake",
-		"D:/Embedded/STM32VSCODE/W5500TCPIP/build/Debug/cmake/stm32cubemx/cmake_install.cmake"
-	],
-	"Parallel" : false
-}
