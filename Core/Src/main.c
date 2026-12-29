@@ -38,7 +38,9 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+/* 0: format only an empty chip. Data that can not be mounted is never erased.
+ * 1: format every time the mount fails. ALL FILES ARE LOST. Use it once, then set it back to 0. */
+#define FORMAT_IF_MOUNT_FAILS 0
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -171,6 +173,21 @@ struct lfs_config cfg =
   .block_cycles = 500
   };
 
+/* littleFS keeps its main data in blocks 0 and 1. If both are 0xFF, the chip is empty. */
+static int flash_is_empty(void)
+{
+  uint8_t page[256];
+
+  for (uint32_t p = 0; p < 2 * cfg.block_size / 256; p++)
+  {
+    W25Q_Read(p, 0, sizeof(page), page);
+    for (uint32_t n = 0; n < sizeof(page); n++)
+    {
+      if (page[n] != 0xFF) return 0;
+    }
+  }
+  return 1;
+}
 
 /* USER CODE END 0 */
 
@@ -213,22 +230,34 @@ int main(void)
   | Initializing W25Q and LittleFS |
   --------------------------------*/
   W25Q_Reset();
+  W25Q_WaitBusy();   // the chip can still be erasing if the board was reset
   uint32_t ID = W25Q_ReadID();
-  if(ID == 0){
-	  printf("failed to initialize Flash Memory\n");
+  if(ID == 0 || ID == 0xFFFFFF){
+    printf("Flash chip not found! Check the power and the SPI2 wires.\r\n");
+    Error_Handler();
   }
+
   int err = lfs_mount(&lfs, &cfg);
-  uint8_t i = 0;
-  while(err < 0 && i < 3){
-    printf("lfs fail to mount!\r\n");
-    lfs_format(&lfs, &cfg);
+  for(uint8_t i = 0; i < 3 && err < 0; i++){
+    printf("lfs fail to mount! Error: %d\r\n", err);
+    HAL_Delay(100);
     err = lfs_mount(&lfs, &cfg);
-    HAL_Delay(10);
-    i++;
   }
-  if(err == 0){
-    printf("lfs mount successful!\r\n");
+  if(err < 0){
+    if(FORMAT_IF_MOUNT_FAILS || flash_is_empty()){
+      printf("Formatting the flash..\r\n");
+      err = lfs_format(&lfs, &cfg);
+      if(err == 0) err = lfs_mount(&lfs, &cfg);
+    }
+    else{
+      printf("The data was kept. To erase it, see FORMAT_IF_MOUNT_FAILS in main.c\r\n");
+    }
   }
+  if(err < 0){
+    printf("The flash can not be used! Error: %d\r\n", err);
+    Error_Handler();
+  }
+  printf("lfs mount successful!\r\n");
 
   lfs_file_open(&lfs, &file1, "test1.txt", LFS_O_WRONLY | LFS_O_CREAT);
   char msg[] = "this is a test for LittleFS and it is working.\n";
@@ -243,10 +272,11 @@ int main(void)
 
   printf("\r\n--- W5500 ping test ---\r\n");
 
-  if (W5500_Init() != 0)
+  /* Keep trying, so the cable can be connected at any time */
+  while (W5500_Init() != 0)
   {
-    printf("W5500 setup FAILED\r\n");
-    Error_Handler();
+    printf("W5500 setup FAILED, trying again..\r\n");
+    HAL_Delay(1000);
   }
 
   /* From here the W5500 answers ping by itself, no code needed in the loop */
@@ -535,6 +565,7 @@ void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
+  printf("Error: the board is stopped. Fix the problem, then reset it.\r\n");
   __disable_irq();
   while (1)
   {

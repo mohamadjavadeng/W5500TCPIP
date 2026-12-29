@@ -65,7 +65,7 @@ th{color:var(--soft);font-weight:600;font-size:.9rem}
 <section><h2>If something goes wrong</h2><div class="scroll"><table><tr><th>Problem</th><th>What to do</th></tr>
 <tr><td>curl cannot connect</td><td>Try ping first. The log must show <code>2:Listen ok</code>.</td></tr>
 <tr><td><code>552 Could not save file</code></td><td>The flash is full, or the connection was lost. The unfinished file is deleted.</td></tr>
-<tr><td>Files are damaged when the flash gets full</td><td><code>block_count</code> in <code>main.c</code> is too big for your chip. W25Q16 = 512, W25Q32 = 1024, W25Q64 = 2048, W25Q128 = 4096. After you change it, the flash is formatted once.</td></tr>
+<tr><td>Files are damaged when the flash gets full</td><td><code>block_count</code> in <code>main.c</code> is too big for your chip. W25Q16 = 512, W25Q32 = 1024, W25Q64 = 2048, W25Q128 = 4096. After you change it, erase the flash as described in README.md.</td></tr>
 <tr><td>You want to use FileZilla</td><td>Use plain FTP, passive mode, and a limit of 1 connection. FileZilla was not tested.</td></tr></table></div></section>
 <section><h2>Limits</h2><ul><li>One PC at a time.</li><li>No subfolders. All files are in the root folder.</li><li>File names under 90 characters.</li><li>The dates in the file list are not real, because the project has no clock.</li><li>No real password check. Use it only on your own private network.</li></ul></section></main><script>document.querySelectorAll('button[data-copy]').forEach(function (b) {
   b.addEventListener('click', function () {

@@ -48,12 +48,11 @@ On Linux and macOS, use `curl` instead of `curl.exe`.
 
 You need CMake 3.22 or newer, Ninja and the `arm-none-eabi-gcc` toolchain. The STM32Cube extension for VS Code installs all three.
 
-**1. Clone the repository and delete the `build` folder.** The committed `build` folder contains paths from the original PC, so CMake stops with an error if you keep it.
+**1. Clone the repository.**
 
 ```powershell
 git clone https://github.com/mohamadjavadeng/W5500TCPIP.git
 cd W5500TCPIP
-Remove-Item -Recurse -Force build
 ```
 
 **2. Build.** In VS Code, select the `Debug` preset and press `F7`. In a terminal with the tools in `PATH`:
@@ -76,7 +75,7 @@ Use `Release` instead of `Debug` for a smaller binary. The output is `build/Debu
 ## First start
 
 1. Set the PC's Ethernet adapter to IP `192.168.10.2`, mask `255.255.255.0`.
-2. Connect the Ethernet cable **before** you power the board. If there is no link after about 5 seconds, the firmware stops and needs a reset.
+2. Connect the Ethernet cable. Until there is a link, the firmware keeps trying and the FTP server does not start.
 3. Optional: open a serial terminal at 115200 baud, 8N1.
 4. Power or reset the board. When it is ready, the log ends with:
 
@@ -86,7 +85,7 @@ FTP server started
 2:Listen ok
 ```
 
-> **Warning:** if the flash has no valid littleFS file system at startup, the firmware formats it automatically. Anything already on the chip is lost.
+An empty flash chip is formatted automatically at the first start. If the chip already contains data that littleFS cannot mount, the firmware stops and keeps the data. See [Erase the flash](#erase-the-flash).
 
 ## FTP commands in detail
 
@@ -197,7 +196,19 @@ Set `block_count` to match your chip:
 | W25Q64 | 8 MB | 2048 |
 | W25Q128 | 16 MB | 4096 |
 
-> **Warning:** changing `block_count` makes the firmware format the flash at the next startup. Download your files first.
+If the chip already has files on it, the firmware does not start with a different `block_count`. Download your files first, then erase the flash.
+
+### Erase the flash
+
+You need this after changing `block_count`, or for a chip that contains other data.
+
+> **Warning:** this deletes all files on the chip.
+
+1. In `Core/Src/main.c`, set `FORMAT_IF_MOUNT_FAILS` to `1`.
+2. Build, program and start the board once. The log shows `Formatting the flash..` and then `lfs mount successful!`.
+3. Set it back to `0`, then build and program again. If you leave it at `1`, any failed mount erases your files.
+
+The flash is formatted only if the mount fails. A working file system is not erased.
 
 ## Limits
 
@@ -210,11 +221,12 @@ Set `block_count` to match your chip:
 
 | Problem | What to do |
 |---|---|
-| CMake says `CMakeCache.txt directory ... is different` | Delete the `build` folder and configure again. |
-| Log stops after `Link is Down` | Connect the Ethernet cable, then reset the board. |
+| CMake says `CMakeCache.txt directory ... is different` | The project folder was moved. Delete the `build` folder and configure again. |
+| Log repeats `Link is Down` | Connect the Ethernet cable. The board continues by itself. |
 | `Error Communicating with W5500` | Check the W5500 power and the SPI1, CS and RST wires. |
-| `lfs fail to mount!` once, then `lfs mount successful!` | Normal for a new chip. It was formatted. |
-| `lfs fail to mount!` three times | Check the flash power and the SPI2 and CS wires. |
+| `Flash chip not found!` | Check the flash power and the SPI2 and CS wires, then reset the board. |
+| `lfs fail to mount!`, then `Formatting the flash..` | Normal for a new chip. |
+| `The flash can not be used!` | Check the wires and `block_count`. If the data is not needed, [erase the flash](#erase-the-flash). |
 | `ping` gets no answer | Check the PC's IP address and mask, and the cable. |
 | `curl` cannot connect, but `ping` works | Check that the log shows `2:Listen ok`. Close other FTP clients. |
 | `552 Could not save file` | The flash is full or the connection was lost. |
@@ -240,3 +252,7 @@ The other folders in `Drivers/Internet/` (MQTT, HTTP, SNMP, TFTP and others) are
 - [WIZnet ioLibrary](https://github.com/Wiznet/ioLibrary_Driver)
 - W5500 port based on work by ControllersTech
 - STM32 HAL and CMSIS by STMicroelectronics and Arm
+
+## License
+
+The original code in this project is under the [MIT License](LICENSE). Third-party code, including the libraries listed above, keeps its own license and copyright.
