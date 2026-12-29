@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Send files between PC and STM32 (W5500 FTP)</title><style>:root{--bg:#f7f9f8;--panel:#fff;--ink:#17211e;--soft:#52615c;--line:#d5deda;--accent:#0b6e57;--code:#eef3f1;--add:#c9efdc;--warn:#fff0d6;--warnline:#c77700}
+@media (prefers-color-scheme:dark){:root{--bg:#111715;--panel:#18201d;--ink:#e4ebe8;--soft:#9dada7;--line:#2e3a36;--accent:#5fd0ae;--code:#1d2723;--add:#1d4a3a;--warn:#3a2c12;--warnline:#e0a040}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--soft);margin:0;font-size:1.05rem}
+main>section{margin-top:44px}
+h2{font-size:1.35rem;margin:0 0 12px;display:flex;align-items:center;gap:12px}
+h2 small,h3 small{font-weight:400;color:var(--soft);font-size:.9rem}
+h3{font-size:1.05rem;margin:0 0 4px}
+.n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--bg);display:grid;place-items:center;font-size:1rem}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:22px}
+li{margin-bottom:6px}
+code,pre,kbd{font-family:Consolas,"Cascadia Mono",monospace;font-size:.9em}
+code,kbd{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+kbd{border:1px solid var(--line)}
+.edit{margin-top:28px}
+.code{margin:10px 0 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+.code figcaption{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:4px 6px 4px 14px;font-size:.85rem;color:var(--soft);border-bottom:1px solid var(--line)}
+.code pre{margin:0;padding:12px 14px;overflow-x:auto;line-height:1.5;tab-size:4;font-size:.85rem}
+.code.old{background:transparent}
+.code.old pre{color:var(--soft)}
+.add{background:var(--add)}
+pre .add{display:inline-block;min-width:100%;margin:0 -4px;padding:0 4px}
+.add.inline{padding:1px 5px;border-radius:4px}
+button{font:inherit;color:var(--accent);background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scroll{overflow-x:auto;margin-bottom:12px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}
+td code{white-space:nowrap}
+th{color:var(--soft);font-weight:600;font-size:.9rem}
+.pick td{background:var(--add)}
+.pick td:first-child{padding-left:8px}
+.note{color:var(--soft)}
+.warn{background:var(--warn);border:1px solid var(--warnline);border-radius:8px;padding:10px 14px}
+.flow{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px 26px}
+.flow li{position:relative;flex:1 1 130px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px;margin:0}
+.flow b{display:block}
+.flow span{color:var(--soft);font-size:.85rem;line-height:1.35;display:block}
+.flow li+li::before{content:"\2192";position:absolute;left:-21px;top:50%;transform:translateY(-50%);color:var(--accent)}
+.todo>li{margin-bottom:14px}
+@media (max-width:640px){.flow{flex-direction:column}.flow li{flex:none}.flow li+li::before{content:"\2193";left:50%;top:-18px;transform:translateX(-50%)}.flow{gap:20px}}
+@media print{button{display:none}.code pre{white-space:pre-wrap}}
+</style></head><body><main><h1>Send files between the PC and the STM32</h1>
+<p class="lead">STM32F407 + W5500 + W25Q flash. The FTP server is already set up in this project.</p>
+<section><h2>How it works</h2>
+<ol class="flow"><li><b>PC</b><span>curl.exe sends the file</span></li><li><b>W5500</b><span>192.168.10.10, port 21</span></li><li><b>ftpd.c</b><span>FTP server</span></li><li><b>littleFS</b><span>file system</span></li><li><b>W25Q</b><span>the file stays after power off</span></li></ol></section>
+<section><h2>What you need on the PC</h2><ul>
+<li>Network cable to the W5500. PC Ethernet IP <code>192.168.10.2</code>, mask <code>255.255.255.0</code>.</li>
+<li><code>curl.exe</code>. It is already part of Windows 10. Nothing to install.</li>
+<li>Optional: a serial terminal at 115200 to see the log.</li></ul></section>
+<section><h2><span class="n">1</span>Build and program</h2><p>Press <kbd>F7</kbd> in VS Code. Then connect the ST-Link and run this in the project folder:</p><figure class="code"><figcaption><span>PowerShell</span><button type="button" data-copy="c1">Copy</button></figcaption><pre id="c1">&amp; &quot;C:\Program Files\STMicroelectronics\STM32Cube\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe&quot; -c port=SWD -w build\Debug\W5500TCPIP.elf -v -rst</pre></figure>
+<p>The UART log should end with <code>FTP server started</code> and <code>2:Listen ok</code>.</p></section>
+<section><h2><span class="n">2</span>Check the connection</h2><figure class="code"><figcaption><span>PowerShell</span><button type="button" data-copy="c2">Copy</button></figcaption><pre id="c2">ping 192.168.10.10</pre></figure></section>
+<section><h2><span class="n">3</span>Send a file</h2><figure class="code"><figcaption><span>Make a test file</span><button type="button" data-copy="c3">Copy</button></figcaption><pre id="c3">&quot;hello from my PC&quot; | Out-File test.txt -Encoding ascii</pre></figure><figure class="code"><figcaption><span>PC to STM32</span><button type="button" data-copy="c4">Copy</button></figcaption><pre id="c4">curl.exe -u pc:1234 -T test.txt ftp://192.168.10.10/</pre></figure>
+<p>Any user name and password work. Write <code>curl.exe</code>, not <code>curl</code>. The UART log shows <code>Saved /test.txt, 18 bytes</code>.</p></section>
+<section><h2><span class="n">4</span>Check that it is correct</h2><figure class="code"><figcaption><span>Show the files in the flash</span><button type="button" data-copy="c5">Copy</button></figcaption><pre id="c5">curl.exe -u pc:1234 ftp://192.168.10.10/</pre></figure><figure class="code"><figcaption><span>STM32 to PC</span><button type="button" data-copy="c6">Copy</button></figcaption><pre id="c6">curl.exe -u pc:1234 -o back.txt ftp://192.168.10.10/test.txt</pre></figure><figure class="code"><figcaption><span>Compare both files</span><button type="button" data-copy="c7">Copy</button></figcaption><pre id="c7">fc.exe /b test.txt back.txt</pre></figure>
+<p><code>FC: no differences encountered</code> means the file is correct.</p></section>
+<section><h2>Delete a file</h2><figure class="code"><figcaption><span>PowerShell</span><button type="button" data-copy="c8">Copy</button></figcaption><pre id="c8">curl.exe -u pc:1234 -Q &quot;DELE test.txt&quot; ftp://192.168.10.10/</pre></figure></section>
+<section><h2>If something goes wrong</h2><div class="scroll"><table><tr><th>Problem</th><th>What to do</th></tr>
+<tr><td>curl cannot connect</td><td>Try ping first. The log must show <code>2:Listen ok</code>.</td></tr>
+<tr><td><code>552 Could not save file</code></td><td>The flash is full, or the connection was lost. The unfinished file is deleted.</td></tr>
+<tr><td>Files are damaged when the flash gets full</td><td><code>block_count</code> in <code>main.c</code> is too big for your chip. W25Q16 = 512, W25Q32 = 1024, W25Q64 = 2048, W25Q128 = 4096. After you change it, the flash is formatted once.</td></tr>
+<tr><td>You want to use FileZilla</td><td>Use plain FTP, passive mode, and a limit of 1 connection. FileZilla was not tested.</td></tr></table></div></section>
+<section><h2>Limits</h2><ul><li>One PC at a time.</li><li>No subfolders. All files are in the root folder.</li><li>File names under 90 characters.</li><li>The dates in the file list are not real, because the project has no clock.</li><li>No real password check. Use it only on your own private network.</li></ul></section></main><script>document.querySelectorAll('button[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var text = document.getElementById(b.dataset.copy).textContent;
+    function done(ok) { b.textContent = ok ? 'Copied' : 'Press Ctrl+C'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }
+    function oldWay() {
+      var t = document.createElement('textarea');
+      t.value = text; document.body.appendChild(t); t.select();
+      var ok = document.execCommand('copy'); t.remove(); done(ok);
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, oldWay); else oldWay();
+  });
+});
+</script></body></html>
